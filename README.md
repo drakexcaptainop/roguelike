@@ -2,7 +2,7 @@
 
 Hollow Cairn is a browser action roguelike with a connected world of single-screen rooms. It uses ES modules, Canvas 2D and synthesized Web Audio.
 
-Run `npm start` and open [localhost:5173](http://localhost:5173). Run `npm test` for the headless test suite. The game runs without a build or installed packages.
+Run `npm start` and open [localhost:5173](http://localhost:5173). Run `npm test` for the headless test suite. The game runs without a build or installed packages (Node 20 or newer; three.js is vendored). Coding agents: see AGENTS.md.
 
 Start at the Old Cairn and explore Lanternrest and Marmalade Meadows. Walk through the marked openings. Combat screens allow retreat, while ambushes and Mother Gumroot seal their exits until the fight is won.
 
