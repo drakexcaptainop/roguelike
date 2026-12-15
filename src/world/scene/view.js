@@ -59,7 +59,7 @@ function weaponShot(node, mesh, shot, color, r) {
     for (let i = 1; i < 4; i++) part('jewel', -i * 5, 10 + i % 2 * 2, (i % 2 ? 1 : -1) * i, 7 - i, 6 - i, 5 - i);
   }
   if (shot.infusion) {
-    const accent = { fire: 'spike', frost: 'jewel', storm: 'box', venom: 'round', blood: 'taper', moonlight: 'disc' }[shot.infusion];
+    const accent = { fire: 'spike', frost: 'jewel', storm: 'box', venom: 'round', blood: 'taper', moonlight: 'disc', 'kiln-brand': 'spike' }[shot.infusion];
     for (let i = 0; i < 4; i++) {
       const piece = part(accent, -5 - i * 5, 8 + i % 2 * 6, (i % 2 ? 1 : -1) * (4 + i), 3, 5.5, 3);
       piece.rotation.z = .5 + i * .6;
