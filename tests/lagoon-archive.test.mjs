@@ -389,7 +389,7 @@ test('the new enemies drag, swoop in pairs and root', () => {
   const mourner = run('tide-mourner');
   assert.ok(mourner.game.player.x > 380, 'dragged toward the Mourner: ' + mourner.game.player.x);
   assert.equal(run('page-moth', 2).tells.size, 2);
-  assert.ok(run('binder').rooted);
+  assert.ok(run('binder', 2).rooted); // the seal roots only beside an ally
 });
 
 test('danger three hits harder and never drafts two elites', () => {
