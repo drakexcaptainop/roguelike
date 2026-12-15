@@ -15,6 +15,7 @@ import { buildMovementFloor, movementEffects } from './movement.js';
 import { styledEffect, telegraphColor } from './telegraph-styles.js';
 import { MARKED_STATUSES, statusMarkers } from './status-markers.js';
 import { enemyFx, eliteAura } from './enemy-fx.js';
+import { enemyStateFx } from './enemy-state.js';
 import { eliteStyle } from '../../presentation/elite-style.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -87,6 +88,7 @@ export function buildWorldScene(room) {
   const particles = sparks(live, art);
   const drawHalos = combatHalos(live, art);
   const fx = enemyFx(live, art);
+  const enemyState = enemyStateFx(live, art);
   const flashed = new WeakMap();
   const dead = new WeakSet();
   const fireLight = new THREE.PointLight('#ff813f', 0, 146, 1.65);
@@ -197,7 +199,7 @@ export function buildWorldScene(room) {
       const eliteAffix = actor.side === 'enemy' ? actor.affixes?.[0] : undefined;
       if (eliteAffix && !actor.untargetable && !actor.hidden) {
         track(auraKey, () => { const aura = eliteAura(live, art); return { aura, dispose: () => aura.dispose() }; })
-          .aura.update(actor, eliteAffix, time, reduced, height);
+          .aura.update(actor, eliteAffix, time, reduced, height, game.time);
       }
       if (state) {
         const directional = state === 'guard';
@@ -207,7 +209,7 @@ export function buildWorldScene(room) {
         ring.node.children[0].material.color.set(color);
         ring.update({ x: actor.x, y: actor.y, angle: directional ? actor.aim : 0 }, .45);
       }
-      if (actor.tether?.hp > 0 && actor.ai?.action) {
+      if (actor.tether?.hp > 0 && actor.ai?.action && actor.definition.id !== 'moss-choir') {
         const { node } = track(actor.tether === actor ? actor.ai : actor.ai.action, () =>
           ({ node: m(live, 'column', '#ffe7ad', 0, 0, 0, 1.7, 1, 1.7, 'glow') }));
         const to = actor.tether;
@@ -226,17 +228,41 @@ export function buildWorldScene(room) {
       }));
       if ((fraction < 1 && !actor.isBoss) || affix) {
         label(x, y, height + 3, look ? look.tag + ' ' + actor.definition.name : '',
-          look ? look.color : actor.side === 'enemy' ? '#f99581' : '#9bebc3', 'health', fraction);
-        if (look?.line) label(x, y, height + 24, look.line, look.color, 'elite');
+          look ? look.text : actor.side === 'enemy' ? '#f99581' : '#9bebc3', 'health', fraction);
+        if (look?.line) label(x, y, height + 24, look.line, look.text, 'elite');
       }
       if (status.length) label(x, y, height + 13, '', '#f1dce5', 'status', undefined, status);
     }
+    // Tiles that go off one after another (the index wraith's glyphs) are numbered by how soon each lands.
+    const sequences = new Map();
+    for (const tell of game.telegraphs) {
+      if (tell.cancelled || tell.style !== 'glyph' || !tell.source) continue;
+      const list = sequences.get(tell.source) ?? [];
+      list.push(tell);
+      sequences.set(tell.source, list);
+    }
+    for (const list of sequences.values()) list.sort((a, b) => a.remaining - b.remaining);
     for (const hazard of [...game.zones, ...game.telegraphs]) {
       if (hazard.cancelled || (hazard.source?.hp <= 0 && !hazard.persistOnDeath && 'delay' in hazard)) continue;
       const hostile = ['enemy', 'terrain'].includes(hazard.source?.side);
       const progress = 'delay' in hazard ? clamp(1 - hazard.remaining / (hazard.delay || 1)) : 0;
+      const list = sequences.get(hazard.source);
+      const extra = { order: list ? list.indexOf(hazard) + 1 : 0, total: list?.length ?? 0,
+        // A binder's seal only roots when one of its allies stands within 190 px of the glyph.
+        rooted: hazard.source?.definition?.id === 'binder' && room.enemies.some(other =>
+          other !== hazard.source && other.hp > 0 && Math.hypot(other.x - hazard.x, other.y - hazard.y) <= 190) };
       track(hazard, () => styledEffect(live, art, { ...hazard, foreground: 'delay' in hazard }, telegraphColor(hazard, hostile)))
-        .update(hazard, (hostile ? .22 : .13) + progress * .34, 'delay' in hazard ? 1.04 : .69);
+        .update(hazard, (hostile ? .22 : .13) + progress * .34, 'delay' in hazard ? 1.04 : .69, extra);
+    }
+    enemyState.update(game, time, actors, reduced);
+    // The rope of a pull: from whoever hauls you in to you, for as long as the pull lasts.
+    const pull = game.player?.statuses?.get('pull');
+    if (pull?.source && pull.source !== game.player && pull.source.hp > 0) {
+      const { node } = track(pull, () => ({ node: m(live, 'column', '#d9c3ff', 0, 0, 0, 3, 1, 3, 'glow') }));
+      displayVector.set(game.player.x - pull.source.x, 0, game.player.y - pull.source.y);
+      node.position.set((game.player.x + pull.source.x) / 2, 16, (game.player.y + pull.source.y) / 2);
+      node.scale.y = Math.max(1, displayVector.length());
+      node.quaternion.setFromUnitVectors(tetherAxis, displayVector.normalize());
     }
     while (brief.length && time - brief[0].born >= .3) brief.shift();
     const glows = [];
@@ -275,12 +301,22 @@ export function buildWorldScene(room) {
     }
     for (const shot of game.projectiles) {
       const color = shot.color ?? DAMAGE_COLOR[shot.type] ?? '#ffe1ae';
-      const { node } = track(shot, () => {
+      const { node, ball, pips } = track(shot, () => {
         const node = group(live);
         const r = shot.radius ?? 5;
         if (shot.weaponId) {
           weaponShot(node, m, shot, color, r);
           return { node };
+        }
+        if (shot.wallBounces > 0) {
+          // A marble: a bright glass ball with a dark rim and a stripe, and one pip above it per bounce it has left.
+          const ball = group(node);
+          m(ball, 'round', '#1b1424', 0, r * 1.4, 0, r * 2.9, r * 2.9, r * 2.9);
+          m(ball, 'round', color, 0, r * 1.4, 0, r * 2.5, r * 2.5, r * 2.5, 'glow');
+          m(ball, 'box', '#ffffff', 0, r * 1.4, 0, r * 2.6, r * .55, r * 2.6, 'glow');
+          m(ball, 'jewel', '#ffffff', r * .5, r * 2.2, r * .5, r * .8, r * .8, r * .8, 'glow');
+          const pips = [0, 1, 2].map(i => m(node, 'jewel', '#fff3a0', (i - 1) * r * 1.2, r * 3.6, 0, r * .9, r * 1.1, r * .9, 'glow'));
+          return { node, ball, pips };
         }
         m(node, 'disc', color, 0, .7, 0, r * 2, 1, r * 2, 'glow');
         m(node, 'jewel', color, 0, 4, 0, r * 1.65, r * 1.3, r * 1.27, 'glow');
@@ -289,6 +325,11 @@ export function buildWorldScene(room) {
       });
       node.position.set(shot.x, 0, shot.y);
       node.rotation.y = -(shot.angle ?? 0);
+      if (ball) {
+        ball.rotation.z = reduced ? 0 : -time * 9;
+        const left = Math.max(0, (shot.wallBounces ?? 0) - (shot.bounces ?? 0));
+        for (const [i, pip] of pips.entries()) pip.visible = i < left;
+      }
       if (shot.shape === 'crescent') node.rotation.y += reduced ? 0 : time * 18;
       if ((shot.infusion || shot.type === 'MAGICAL' || shot.type === 'PURE') && glows.length < 8) {
         glows.push({ x: shot.x, y: shot.y, color, size: (shot.radius ?? 5) * 8, alpha: .46 });
@@ -356,10 +397,13 @@ export function buildWorldScene(room) {
   return {
     scene, update, labels, emit,
     get resources() { return art.count; },
+    // Number of live state marks (hidden tells, punish windows, auras, lamps, tethers) the scene is drawing.
+    get marks() { return enemyState.count(); },
     dispose() {
       scene.traverse(node => {
         if (node.isLight) node.shadow?.dispose();
       });
+      enemyState.dispose();
       art.dispose();
       active.clear();
       scene.clear();

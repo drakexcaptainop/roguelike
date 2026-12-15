@@ -3,6 +3,7 @@ import { buildWeaponModel } from './weapon-model.js';
 import { findInfusion, starterWeapon } from '../../heroes/weapons.js';
 import { deepBodies, hoverHeight } from './deep-actors.js';
 import { roleStyle } from '../../presentation/role-style.js';
+import { attackPoses } from './attack-poses.js';
 
 const ink = '#2d2937';
 const brass = '#b98955';
@@ -318,10 +319,14 @@ export function model(parent, art, actor) {
   const rings = {
     ward: '#b9ddff', elite: '#ffd085', guard: '#b8d0a0', parry: '#ffe3a1',
     stagger: '#fff3a1', frenzy: '#ff6670', hidden: '#85b9a4', submerged: '#9be6d7', windup: '#ffaf85',
-    hurt: '#fff0db', grounded: '#cfb0ea', open: '#fff36b'
+    hurt: '#fff0db', grounded: '#cfb0ea', open: '#fff36b',
+    alert: '#ff7a5a', lost: '#bcd8ee', lit: '#ffd27a', dark: '#7d8fb8', broken: '#ffb347'
   };
   const bossPose = ['mother-gumroot', 'root-surveyor', 'drowned-vane', 'unbound-catalog', 'bell-warden', 'last-kiln'].includes(id) ?
     bossPoses(body, arms, actor) : undefined;
+  // Every roster enemy poses by what its attack really is: lunge, slam, sweep, bolt, toll, cast, pull.
+  const rosterPose = !bossPose && !champions.has(id) && actor.side === 'enemy' && definition.attacks?.length ?
+    attackPoses(body, arms, actor) : undefined;
   const parts = [];
   body.traverse(part => { if (part.isMesh) parts.push({ part, surface: part.material }); });
   const struck = art.material('#fff0dc', 'glow');
@@ -405,8 +410,11 @@ export function model(parent, art, actor) {
       else arm.position.z = 0;
     }
     const open = !dying && now < actor.openUntil;
+    let rosterLoad = 0;
     if (bossPose) {
       if (!dying) bossPose(time, now, tell, reduced);
+    } else if (rosterPose && !dying && !actor.downed) {
+      rosterLoad = rosterPose(time, now, tell, reduced).load;
     } else if (open) {
       body.rotation.set(.55, 0, .2);
       body.scale.y *= .78;
@@ -416,16 +424,21 @@ export function model(parent, art, actor) {
       view.node.traverse(part => { if (part.isMesh) part.castShadow = shadow; });
     }
     const ward = [...(actor.statuses?.values() ?? [])].some(effect => effect.definition?.absorbsDamage);
+    // A front shield is a directional ring: the warden's bark, the knight's shield while its line holds, the shellback's shell.
+    const shielded = id === 'shellback' ? !(ai?.guardBrokenUntil > now) :
+      id === 'knot-warden' ? !open && !windup && !(ai?.staggerUntil > now) :
+      id === 'barnacle-knight' ? actor.armor > (ai?.baseArmor ?? Infinity) : false;
+    const lamplit = id === 'lamplighter' ? (ai?.lit ? 'lit' : 'dark') : '';
     const state = actor.untargetable ? 'submerged' : open ? 'open' : ai?.staggerUntil > now ? 'stagger' : ai?.parryUntil > now ? 'parry' :
-      actor.hidden ? 'hidden' : ai?.frenzy || actor.phase > 1 ? 'frenzy' : windup ? 'windup' :
-      ward ? 'ward' : ai?.groundedUntil > now ? 'grounded' : actor.affixes?.length ? 'elite' :
-      id === 'shellback' && !(ai?.guardBrokenUntil > now) ? 'guard' : hurt ? 'hurt' : '';
-    cue.visible = Boolean(state && state !== 'guard' && state !== 'open' && !dying && !actor.untargetable && !actor.hidden);
+      actor.hidden ? 'hidden' : ai?.frenzy || ai?.enraged || actor.phase > 1 ? 'frenzy' : ai?.broken ? 'broken' : windup ? 'windup' :
+      ward ? 'ward' : ai?.groundedUntil > now ? 'grounded' : ai?.heardUntil > now ? 'alert' : ai?.confusedUntil > now ? 'lost' :
+      lamplit || (actor.affixes?.length ? 'elite' : shielded ? 'guard' : hurt ? 'hurt' : '');
+    const load = (bossPose || rosterPose) && tell ? clamp(1 - tell.remaining / (tell.delay || 1)) : 0;
+    cue.visible = Boolean((state && state !== 'guard' && state !== 'open') || rosterLoad > 0) && !dying && !actor.untargetable && !actor.hidden;
     if (cue.visible) {
-      // On the reworked bosses the gem swells with the wind-up and turns white just before the hit.
-      const load = bossPose && tell ? clamp(1 - tell.remaining / (tell.delay || 1)) : 0;
+      // On the reworked bosses and the roster the gem swells with the wind-up and turns white just before the hit.
       cue.scale.set(6 + load * 12, 8 + load * 16, 6 + load * 12);
-      cue.material = art.material(load && tell.remaining < .2 ? '#ffffff' : rings[state], 'glow');
+      cue.material = art.material(load && tell.remaining < .2 ? '#ffffff' : rings[state] ?? tell?.color ?? rings.windup, 'glow');
       cue.rotation.y = motion * 2;
     }
     return { state, color: rings[state], height: (champions.has(id) ? 46 : 43) * size + body.position.y };

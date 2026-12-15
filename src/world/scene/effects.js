@@ -35,14 +35,29 @@ export function groundEffect(parent, art, effect, color) {
   const shape = effectFootprint(effect);
   // Local +Y of the shape becomes +Z on the game plane.
   const fillGeometry = art.retain(new THREE.ShapeGeometry(shape, 32).rotateX(Math.PI / 2));
+  // A warning that decides fairness (`contrast`) ignores fog and is outlined even where a tall prop would hide it,
+  // and carries a dark rim under the colour so it reads on a bright meadow as well as on a dark archive floor.
+  const readable = Boolean(effect.foreground || effect.contrast);
   const material = art.retain(new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false
+    color, transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false, fog: !readable
   }));
   const node = new THREE.Mesh(fillGeometry, material);
   node.name = 'ground effect';
   node.renderOrder = effect.foreground ? 12 : 2;
   parent.add(node);
-  const outlineMaterial = art.retain(new THREE.LineBasicMaterial({ color, transparent: true, opacity: .9, depthWrite: false }));
+  let shadeMaterial;
+  if (readable) {
+    shadeMaterial = art.retain(new THREE.MeshBasicMaterial({
+      color: '#160d14', transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    const shade = new THREE.Mesh(fillGeometry, shadeMaterial);
+    shade.renderOrder = node.renderOrder - 1;
+    shade.position.y = -.03;
+    if (effect.shape === 'line') shade.scale.set(1.02, 1, 1.28);
+    else shade.scale.setScalar(effect.shape === 'circle' && !(effect.innerRadius > 0) ? 1.07 : 1.04);
+    node.add(shade);
+  }
+  const outlineMaterial = art.retain(new THREE.LineBasicMaterial({
+    color, transparent: true, opacity: .9, depthWrite: false, depthTest: !readable, fog: !readable }));
   const outlines = [shape, ...shape.holes].map(path => {
     const geometry = art.retain(new THREE.BufferGeometry().setFromPoints(
       path.getPoints(64).map(point => new THREE.Vector3(point.x, .11, point.y))));
@@ -57,11 +72,12 @@ export function groundEffect(parent, art, effect, color) {
       node.position.set(geometry.x ?? geometry.center?.x, height, geometry.y ?? geometry.center?.y);
       node.rotation.y = -(geometry.angle ?? 0);
       material.opacity = alpha;
+      if (shadeMaterial) shadeMaterial.opacity = Math.min(.34, .14 + alpha * .4);
       outlineMaterial.opacity = height > 1.09 ? alpha * 2.9 : .9;
     },
     dispose() {
       node.removeFromParent();
-      for (const resource of [fillGeometry, ...outlines, material, outlineMaterial]) resource.dispose();
+      for (const resource of [fillGeometry, ...outlines, material, outlineMaterial, shadeMaterial]) resource?.dispose();
     }
   };
 }

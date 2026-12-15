@@ -150,22 +150,35 @@ export function enemyFx(parent, art) {
   };
 }
 
-// Elite aura: a ground ring in the affix colour, plus a kind-specific accent (dome, spark halo or speed trail).
+// Elite aura: a ground ring in the affix colour over a dark rim (so it reads on bright grass and dark stone alike), plus an
+// accent per kind: plates (ironbound), runes (inkwarded), spikes (vengeful, red and long while enraged), a dome (shielded:
+// only while the ward holds; mirror: a bright glassy one), sparks (volatile, summoner) or a speed trail (fleet, hunter).
 export function eliteAura(parent, art) {
   const root = group(parent);
   const owned = [];
   const keep = resource => { owned.push(resource); return art.retain(resource); };
   const ringGeometry = keep(new THREE.RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2));
   const ringMaterial = keep(new THREE.MeshBasicMaterial({ color: '#ffd085', transparent: true, opacity: .75,
-    depthWrite: false, side: THREE.DoubleSide }));
+    depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
+  const rimMaterial = keep(new THREE.MeshBasicMaterial({ color: '#140b10', transparent: true, opacity: .5,
+    depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
+  const rim = new THREE.Mesh(ringGeometry, rimMaterial);
+  rim.position.y = .85;
+  rim.renderOrder = 9;
+  root.add(rim);
   const base = new THREE.Mesh(ringGeometry, ringMaterial);
   base.position.y = .9;
+  base.renderOrder = 10;
   root.add(base);
   const domeMaterial = keep(new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: .16,
     depthWrite: false, side: THREE.DoubleSide }));
   const dome = new THREE.Mesh(art.geometry('round'), domeMaterial);
   root.add(dome);
   const motes = Array.from({ length: 5 }, () => art.mesh(root, 'jewel', '#ffd085', 0, 0, 0, 3, 4, 3, 'glow'));
+  const plates = Array.from({ length: 6 }, () => art.mesh(root, 'box', '#c3ccd8', 0, 0, 0, 7, 9, 3, 'glow'));
+  const runes = Array.from({ length: 3 }, () => art.mesh(root, 'jewel', '#8f7cf0', 0, 0, 0, 5, 8, 5, 'glow'));
+  const spikes = Array.from({ length: 8 }, () => art.mesh(root, 'spike', '#ff5a6a', 0, 0, 0, 4, 10, 4, 'glow'));
+  const accents = [motes, plates, runes, spikes];
   let lastColor;
   return {
     root,
@@ -173,23 +186,29 @@ export function eliteAura(parent, art) {
       root.removeFromParent();
       for (const resource of owned) resource.dispose();
     },
-    update(actor, affix, time, reduced, height) {
+    update(actor, affix, time, reduced, height, now = 0) {
       const style = eliteStyle(affix);
       if (style.color !== lastColor) {
         lastColor = style.color;
         ringMaterial.color.set(style.color);
         domeMaterial.color.set(style.color);
-        for (const mote of motes) mote.material = art.material(style.color, 'glow');
+        for (const list of accents) for (const piece of list) piece.material = art.material(style.color, 'glow');
       }
       const r = actor.radius ?? 16;
       root.position.set(actor.x, 0, actor.y);
       const pulse = reduced ? 0 : Math.sin(time * 3.2) * .06;
-      base.scale.setScalar(r * (1.45 + pulse));
-      ringMaterial.opacity = .6 + (reduced ? 0 : Math.sin(time * 3.2) * .15);
-      dome.visible = style.aura === 'dome';
+      const enraged = style.aura === 'spikes' && actor.enragedUntil > now;
+      base.scale.setScalar(r * (1.45 + pulse + (enraged ? .2 : 0)));
+      rim.scale.setScalar(r * (1.5 + pulse + (enraged ? .2 : 0)) + 1.6);
+      ringMaterial.opacity = .7 + (reduced ? 0 : Math.sin(time * (enraged ? 9 : 3.2)) * .15);
+      // A ward is a dome while it holds; shielded elites show it only then. Mirror keeps its glassy dome.
+      const warded = style.aura !== 'dome' || affix?.id !== 'shielded' ||
+        [...(actor.statuses?.values() ?? [])].some(effect => effect.definition?.absorbsDamage);
+      dome.visible = style.aura === 'dome' && warded;
       if (dome.visible) {
         dome.position.y = height * .45;
         dome.scale.set(r * 2.7, height * 1.1, r * 2.7);
+        domeMaterial.opacity = affix?.id === 'mirror' ? .24 : .16;
       }
       for (const [i, mote] of motes.entries()) {
         const spark = style.aura === 'sparks', trail = style.aura === 'trail';
@@ -200,6 +219,30 @@ export function eliteAura(parent, art) {
         const back = trail ? (actor.aim ?? 0) + Math.PI : a;
         mote.position.set(Math.cos(back) * d, trail ? 6 + i : 8 + ((i * 7 + (reduced ? 0 : time * 24)) % height) * .8, Math.sin(back) * d);
         mote.scale.setScalar(trail ? Math.max(1.5, 4 - i * .6) : 3);
+      }
+      for (const [i, plate] of plates.entries()) {
+        plate.visible = style.aura === 'plates';
+        if (!plate.visible) continue;
+        const a = i * TAU / plates.length + (reduced ? 0 : time * .5);
+        plate.position.set(Math.cos(a) * r * 1.45, 11, Math.sin(a) * r * 1.45);
+        plate.rotation.y = -a;
+      }
+      for (const [i, rune] of runes.entries()) {
+        rune.visible = style.aura === 'runes';
+        if (!rune.visible) continue;
+        const a = i * TAU / runes.length - (reduced ? 0 : time * 1.1);
+        rune.position.set(Math.cos(a) * r * 1.5, height * .6 + (reduced ? 0 : Math.sin(time * 2 + i) * 3), Math.sin(a) * r * 1.5);
+        rune.rotation.y = a * 2;
+      }
+      for (const [i, spike] of spikes.entries()) {
+        spike.visible = style.aura === 'spikes';
+        if (!spike.visible) continue;
+        const a = i * TAU / spikes.length;
+        const grow = enraged ? 1.8 : 1;
+        spike.scale.set(4, 10 * grow, 4);
+        spike.position.set(Math.cos(a) * r * 1.5, 5 * grow, Math.sin(a) * r * 1.5);
+        spike.rotation.z = Math.cos(a) * -1.2;
+        spike.rotation.x = Math.sin(a) * 1.2;
       }
     }
   };

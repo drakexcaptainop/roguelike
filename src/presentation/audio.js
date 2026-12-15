@@ -1,4 +1,5 @@
 import { createGameAudio, SFX_IDS } from '../audio/index.js';
+import { enemyCue } from './enemy-cues.js';
 
 const SETTINGS_KEY = 'hollow-cairn-audio-v1';
 const defaults = { master: .83, music: .68, sfx: .9, muted: false };
@@ -137,10 +138,26 @@ export function createAudio(game, button, { mixer = createGameAudio(), storage }
     const land = LAND_CUE[game.room?.biome?.id];
     return land ? 'enemy-' + land + '-' + kind : undefined;
   };
+  // The warning is heard as well as seen: a rising cue per kind of attack when it starts (one per enemy every .25 s,
+  // so a row of glyph tiles ticks once), then the strike cue of that kind with the land's timbre under it.
+  const lastWindup = new WeakMap();
+  game.on('telegraph', ({ telegraph } = {}) => {
+    const source = telegraph?.source;
+    if (source?.side !== 'enemy' || source.isBoss || telegraph.silent) return;
+    if (game.time - (lastWindup.get(source) ?? -1) < .25) return;
+    lastWindup.set(source, game.time);
+    const { id, gain } = enemyCue(telegraph, 'windup');
+    if (SFX_IDS.includes(id)) cue(id, { gain });
+    // The stalker is only seen when it attacks: a soft unveiling ping goes with its wind-up.
+    if (source.definition?.id === 'veil-stalker') cue('enemy-reveal', { gain: .5 });
+  });
   game.on('telegraphResolve', ({ telegraph } = {}) => {
     const source = telegraph?.source;
-    const id = source?.side === 'enemy' && !source.isBoss ? landCue('strike') : undefined;
-    if (id) cue(id, { gain: .5 });
+    if (source?.side !== 'enemy' || source.isBoss) return;
+    const kind = enemyCue(telegraph, 'strike');
+    if (SFX_IDS.includes(kind.id)) cue(kind.id, { gain: kind.gain });
+    const id = landCue('strike');
+    if (id) cue(id, { gain: .3 });
   });
   game.on('kill', ({ target } = {}) => {
     const id = target?.side === 'enemy' && !target.isBomb && !target.isBoss ? landCue('death') : undefined;

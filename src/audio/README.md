@@ -33,3 +33,5 @@ audio.playSfx('boss-defeat');
 - `await dispose()` releases the mixer and closes the context it owns. To share an existing context, pass `createGameAudio({ context })`. The caller retains ownership of an injected context. `unlock()` returns `false` when audio is unavailable or cannot start and can be retried from a later user gesture.
 
 Run `node --test tests/audio-cards.test.mjs` from the project root.
+
+- Enemy overhaul cues: `enemy-windup-<kind>` plays when a warning starts and `enemy-strike-<kind>` when it lands, for kinds lunge, slam, sweep, bolt, toll, burst, glyph, pull, trail, dig, hiss (the kind is chosen by `src/presentation/enemy-cues.js` from the warning's shape, style and owner, the same function the 3D scene uses for poses). The per-land `enemy-<land>-strike` cue plays quietly under the strike for timbre, and `enemy-reveal` marks the veil stalker unveiling.
