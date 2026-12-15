@@ -16,6 +16,7 @@ export function launchProjectile(game, source, angle, options) {
     ...options, source, x: origin.x, y: origin.y, angle, speed, range, radius, color,
     remaining: range, hit: new Set(options.ignore ?? []), returning: false,
     bounces: Number.isFinite(bounces) ? clamp(Math.floor(bounces), 0, MAX_CONTACTS) : 0,
+    wallBounces: Number.isFinite(options.wallBounces) ? clamp(Math.floor(options.wallBounces), 0, 6) : 0,
     secondary: options.secondary || game.procDepth > 0 || game.damageEventDepth > 0 || game.periodicDepth > 0,
     callbackDepth: game.projectileCallbackDepth ?? 0
   };
@@ -144,6 +145,17 @@ function advance(game, shot, dt) {
   shot.remaining -= travel;
   if (wall <= travel + EPSILON) {
     if (obstacle.distance <= wall + EPSILON) game.hitObstacle(obstacle.feature, source, shot.damage);
+    if (shot.wallBounces > 0 && shot.remaining > 1) {
+      // Marbles and ricochets: reflect off the arena edge, or turn back from an obstacle.
+      shot.wallBounces--;
+      const hitObstacle = obstacle.distance <= wall + EPSILON;
+      const { bounds } = game.room;
+      if (hitObstacle) shot.angle += Math.PI;
+      else if (shot.x <= bounds.left + 1 || shot.x >= bounds.right - 1) shot.angle = Math.PI - shot.angle;
+      else shot.angle = -shot.angle;
+      game.emit('projectileBounce', { projectile: shot, source, wall: true });
+      return;
+    }
     stop(game, shot, 'wall');
   }
   else if (shot.remaining <= EPSILON) stop(game, shot, 'range');

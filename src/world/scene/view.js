@@ -12,6 +12,10 @@ import { buildStoryModel, buildStoryModels } from './story-models.js';
 import { scenery } from './scenery.js';
 import { buildWeaponModel } from './weapon-model.js';
 import { buildMovementFloor, movementEffects } from './movement.js';
+import { styledEffect, telegraphColor } from './telegraph-styles.js';
+import { MARKED_STATUSES, statusMarkers } from './status-markers.js';
+import { enemyFx, eliteAura } from './enemy-fx.js';
+import { eliteStyle } from '../../presentation/elite-style.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -82,6 +86,9 @@ export function buildWorldScene(room) {
   const movement = movementEffects(live, art);
   const particles = sparks(live, art);
   const drawHalos = combatHalos(live, art);
+  const fx = enemyFx(live, art);
+  const flashed = new WeakMap();
+  const dead = new WeakSet();
   const fireLight = new THREE.PointLight('#ff813f', 0, 146, 1.65);
   live.add(fireLight);
   const active = new Map();
@@ -164,7 +171,7 @@ export function buildWorldScene(room) {
     for (const [index, actor] of actors.entries()) drawActor(actor, 0, index < 9);
     for (const { target, born } of deaths) drawActor(target, clamp((time - born) / .32), false);
     function drawActor(actor, dying, shadow) {
-      const { root, update: pose, tetherKey } = track(actor, () => model(live, art, actor));
+      const { root, update: pose, tetherKey, markerKey, auraKey } = track(actor, () => model(live, art, actor));
       // The soonest warning this actor owns drives a boss's wind-up pose.
       let tell;
       for (const entry of game.telegraphs) {
@@ -172,7 +179,26 @@ export function buildWorldScene(room) {
       }
       const { height, color, state } = pose(time, game.time, dying, reduced, shadow, tell);
       root.visible = true;
-      if (dying) return;
+      if (dying) {
+        if (actor.side === 'enemy' && !dead.has(actor)) {
+          dead.add(actor);
+          fx.death(actor, time, reduced);
+        }
+        return;
+      }
+      if (actor.side === 'enemy') {
+        const flash = actor.hitFlash > .088;
+        if (flash && !flashed.get(actor)) fx.hit(actor, time, reduced);
+        flashed.set(actor, flash);
+      }
+      const marked = new Set(MARKED_STATUSES.filter(id => actor.statuses?.has(id)));
+      if (marked.size && !actor.untargetable) track(markerKey, () => ({ ...statusMarkers(live, art), }))
+        .update(actor, marked, time, reduced, height);
+      const eliteAffix = actor.side === 'enemy' ? actor.affixes?.[0] : undefined;
+      if (eliteAffix && !actor.untargetable && !actor.hidden) {
+        track(auraKey, () => { const aura = eliteAura(live, art); return { aura, dispose: () => aura.dispose() }; })
+          .aura.update(actor, eliteAffix, time, reduced, height);
+      }
       if (state) {
         const directional = state === 'guard';
         const ring = track(directional ? root : tetherKey, () => groundEffect(live, art,
@@ -194,13 +220,14 @@ export function buildWorldScene(room) {
       const { x, y, hp, maxHp } = actor;
       const fraction = clamp(hp / maxHp);
       const affix = actor.affixes?.[0];
-      const affixId = affix?.id ?? affix;
+      const look = affix ? eliteStyle(affix) : undefined;
       const status = Array.from(actor.statuses?.entries() ?? []).slice(0, 6).map(([id, effect]) => ({
         id, stacks: effect.stacks?.length, color: STATUS_STYLE[id]?.[1]
       }));
       if ((fraction < 1 && !actor.isBoss) || affix) {
-        label(x, y, height + 3, affixId ? affixId + ' ' + actor.definition.name : '',
-          affix ? '#ffe1a0' : actor.side === 'enemy' ? '#f99581' : '#9bebc3', 'health', fraction);
+        label(x, y, height + 3, look ? look.tag + ' ' + actor.definition.name : '',
+          look ? look.color : actor.side === 'enemy' ? '#f99581' : '#9bebc3', 'health', fraction);
+        if (look?.line) label(x, y, height + 24, look.line, look.color, 'elite');
       }
       if (status.length) label(x, y, height + 13, '', '#f1dce5', 'status', undefined, status);
     }
@@ -208,7 +235,7 @@ export function buildWorldScene(room) {
       if (hazard.cancelled || (hazard.source?.hp <= 0 && !hazard.persistOnDeath && 'delay' in hazard)) continue;
       const hostile = ['enemy', 'terrain'].includes(hazard.source?.side);
       const progress = 'delay' in hazard ? clamp(1 - hazard.remaining / (hazard.delay || 1)) : 0;
-      track(hazard, () => groundEffect(live, art, { ...hazard, foreground: 'delay' in hazard }, hazard.color ?? (hostile ? '#ffa17f' : '#a9e8f8')))
+      track(hazard, () => styledEffect(live, art, { ...hazard, foreground: 'delay' in hazard }, telegraphColor(hazard, hostile)))
         .update(hazard, (hostile ? .22 : .13) + progress * .34, 'delay' in hazard ? 1.04 : .69);
     }
     while (brief.length && time - brief[0].born >= .3) brief.shift();
@@ -317,6 +344,7 @@ export function buildWorldScene(room) {
     movementFloor.update(game, time, reduced, label);
     movement.update(game, time, reduced, label);
     particles.update(time);
+    fx.update(time);
     for (const [key, item] of active) {
       if (item.used) continue;
       if (item.dispose) item.dispose();

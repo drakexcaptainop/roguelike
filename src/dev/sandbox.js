@@ -1,6 +1,8 @@
 import { Game, SLOT_KEYS } from '../engine/game.js';
 import { createCatalog } from '../engine/catalog.js';
 import { eliteAffixes } from '../encounters/behaviors.js';
+import { enemyGroups } from '../encounters/lands/index.js';
+import { eliteSpawned } from '../encounters/elites.js';
 import { cancelAction } from '../encounters/awareness.js';
 import { fixtures } from './fixtures.js';
 import { buildArenas } from './arenas.js';
@@ -9,6 +11,15 @@ export function devCatalog(workshop) {
   const extra = { ...workshop };
   for (const [key, list] of Object.entries(fixtures)) extra[key] = [...(extra[key] ?? []), ...list];
   return createCatalog(extra);
+}
+
+// Enemies grouped for menus: one group per land in world order, then everything else (old ids kept for saves
+// and bosses, dummies, workshop content). Every id of the catalog appears in exactly one group.
+export function enemyListing(catalog) {
+  const groups = enemyGroups().map(group => ({ ...group, ids: group.ids.filter(id => catalog.enemies.has(id)) }));
+  const listed = new Set(groups.flatMap(group => group.ids));
+  const rest = catalog.enemies.list.map(enemy => enemy.id).filter(id => !listed.has(id));
+  return [...groups, { land: 'other', name: 'Other', ids: rest }];
 }
 
 export const emptyLoadout = () => ({ weapon: '', quality: 'standard', infusion: '', slots: null, movement: 'class-dash', relics: [] });
@@ -158,6 +169,7 @@ export class Sandbox extends Game {
         enemy.speed *= affix.speed ?? 1;
         enemy.damage *= 1.12;
         enemy.hp = enemy.maxHp = Math.round(enemy.maxHp * 1.24);
+        eliteSpawned(this, enemy);
       }
       spawned.push(enemy);
     }

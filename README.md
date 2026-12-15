@@ -25,7 +25,7 @@ Bosses read you: drinking the flask in front of them, repeating one ability (or 
 
 Rest at Waycairns to heal, refill flasks, change your loadout, and start a new encounter cycle. Travel between lit Waycairns from the map. Defeated enemies leave echoes. If you fall, return to the place you died to recover them before dying again. **Continue** loads the journey at its last Waycairn.
 
-[Architecture](docs/ARCHITECTURE.md) · [Lands and enemies design](docs/design/v2-lands-and-enemies.md)
+[Architecture](docs/ARCHITECTURE.md) · [Lands and enemies design](docs/design/v2-lands-and-enemies.md) · [Enemy overhaul](docs/design/world/17-enemy-overhaul.md)
 
 ## Test room
 

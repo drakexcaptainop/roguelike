@@ -2,6 +2,10 @@ import { createGameAudio, SFX_IDS } from '../audio/index.js';
 
 const SETTINGS_KEY = 'hollow-cairn-audio-v1';
 const defaults = { master: .83, music: .68, sfx: .9, muted: false };
+// Which land's timbre an enemy uses, from the room it is in.
+const LAND_CUE = { 'marmalade-meadows': 'meadows', whisperwood: 'whisperwood', rootways: 'rootways', 'drowned-lagoon': 'lagoon',
+  'sunken-archive': 'archive', gallowmere: 'gallowmere', 'bone-cellars': 'cellars' };
+const ENEMY_STATUS = new Set(['slow', 'root', 'mark', 'burn', 'pull']);
 const combatModes = new Set(['playing', 'paused', 'loot', 'equipment', 'map', 'rest', 'dialogue', 'journal', 'shop', 'market']);
 
 function readSettings(storage) {
@@ -128,6 +132,24 @@ export function createAudio(game, button, { mixer = createGameAudio(), storage }
     if (target === game.player) cue('hurt', { gain: .8 });
     else if (infusion) cue('infusion-' + infusion, { gain: .69 });
     else if (type) cue('hit-' + type.toLowerCase(), { gain: weaponId ? .48 : .64 });
+  });
+  const landCue = kind => {
+    const land = LAND_CUE[game.room?.biome?.id];
+    return land ? 'enemy-' + land + '-' + kind : undefined;
+  };
+  game.on('telegraphResolve', ({ telegraph } = {}) => {
+    const source = telegraph?.source;
+    const id = source?.side === 'enemy' && !source.isBoss ? landCue('strike') : undefined;
+    if (id) cue(id, { gain: .5 });
+  });
+  game.on('kill', ({ target } = {}) => {
+    const id = target?.side === 'enemy' && !target.isBomb && !target.isBoss ? landCue('death') : undefined;
+    if (id) cue(id, { gain: .6 });
+  });
+  game.on('projectileBounce', ({ source } = {}) => { if (source?.side === 'enemy') cue('enemy-bounce', { gain: .4 }); });
+  game.on('status', ({ target, id, status } = {}) => {
+    const name = id ?? status;
+    if (target === game.player && ENEMY_STATUS.has(name)) cue('status-' + name, { gain: .55 });
   });
   game.on('bossRead', ({ habit } = {}) => cue(habit === 'story' ? 'boss-story' : 'boss-read'));
   game.on('bossPhase', () => cue('boss-phase'));

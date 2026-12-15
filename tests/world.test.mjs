@@ -5,6 +5,7 @@ import { decodeJourney, journeySlot, SAVE_KEY } from '../src/engine/journey-save
 import { distance } from '../src/engine/math.js';
 import { movementPath } from '../src/encounters/navigation.js';
 import { assignSpawns } from '../src/world/layouts.js';
+import { LANDS } from '../src/encounters/lands/index.js';
 import { DIRECTION, OPPOSITE, WORLD, doorway, exitAvailable, screenEncounter } from '../src/world/world.js';
 
 function begin(world) {
@@ -66,15 +67,9 @@ test('reciprocal exits match the graph and Root Leap is needed only for optional
 
 test('doorways, spawns, levers and landmarks are on connected ground in every layout', () => {
   const game = begin();
-  const pools = {
-    'marmalade-meadows': ['gumroot', 'rust-tinker', 'bramble-stalker'],
-    whisperwood: ['bramble-stalker', 'shellback', 'bog-witch', 'candle-acolyte'],
-    rootways: ['gumroot', 'marsh-diver', 'bramble-stalker', 'bog-witch', 'rust-tinker'],
-    'drowned-lagoon': ['marsh-diver', 'gumroot', 'bog-witch', 'rust-tinker', 'tide-mourner'],
-    'sunken-archive': ['rust-tinker', 'candle-acolyte', 'bog-witch', 'page-moth', 'binder'],
-    gallowmere: ['grave-hound', 'lantern-duelist', 'candle-acolyte', 'bog-witch', 'weeper', 'hearse-bearer'],
-    'bone-cellars': ['grave-hound', 'binder', 'candle-acolyte', 'ash-crawler', 'kiln-thrall']
-  };
+  // Stage 7: each land's native roster; Whisperwood's underground Rootways has its own.
+  const pools = Object.fromEntries(LANDS.map(land => [land.region, land.ids]));
+
   assert.equal(new Set(Object.values(WORLD).map(node => node.layout.id)).size, 69);
   let elites = 0;
   for (const node of Object.values(WORLD)) {
@@ -112,7 +107,7 @@ test('doorways, spawns, levers and landmarks are on connected ground in every la
       assert.ok(count <= (node.danger >= 2 ? 1 : 0));
       elites += count;
       const ambush = node.type === 'ambush' ? 1 : 0;
-      assert.ok(definitions.length >= node.danger + ambush && definitions.length <= node.danger + ambush + 1, node.id);
+      assert.ok(definitions.length >= node.danger + ambush && definitions.length <= node.danger + ambush + 2, node.id);
       if (node.id === 'M1') assert.equal(definitions.length, 1);
     }
   }

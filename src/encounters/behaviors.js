@@ -7,11 +7,8 @@ import { canStart, cone, lane, progressRush, ring, rush, throwBomb, windup } fro
 import { claimHabit, newReading, watchPlayer } from './boss/reading.js';
 import { goo, split, updateMerge } from './split.js';
 
-export const eliteAffixes = [
-  { id: 'ironbound', armor: 20 },
-  { id: 'inkwarded', resist: 25 },
-  { id: 'fleet', speed: 1.18 }
-];
+import { eliteAffixes, eliteDied, eliteReflects } from './elites.js';
+export { eliteAffixes };
 
 const gapSafe = (game, enemy, point) => game.groundPoint(point, enemy.radius);
 const playerNear = (game, enemy, range = enemy.definition.range) => {
@@ -21,7 +18,7 @@ const playerNear = (game, enemy, range = enemy.definition.range) => {
 const magic = { magical: true, color: '#d9a9ff' };
 const attackOptions = (enemy, extra) => ({ damage: enemy.damage, type: enemy.definition.type, ...extra });
 
-function swipe(game, enemy, angle, range, spread, delay, extra = {}) {
+export function swipe(game, enemy, angle, range, spread, delay, extra = {}) {
   windup(game, enemy, cone(enemy, angle, range, spread), delay, () => {
     const player = game.player;
     const inRange = distance(enemy, player) <= range + player.radius &&
@@ -32,7 +29,7 @@ function swipe(game, enemy, angle, range, spread, delay, extra = {}) {
   });
 }
 
-function pounce(game, enemy, { length = 153, delay = .54, drag = false, wallStun = false, air = false } = {}) {
+export function pounce(game, enemy, { length = 153, delay = .54, drag = false, wallStun = false, air = false } = {}) {
   // Reactions fire late, so look again for where the player appears to be.
   const player = game.quarry();
   const angle = leadingAim(enemy, player, 920);
@@ -44,7 +41,7 @@ function pounce(game, enemy, { length = 153, delay = .54, drag = false, wallStun
   });
 }
 
-function sidestep(game, enemy, player, back = false) {
+export function sidestep(game, enemy, player, back = false) {
   const ai = mind(enemy);
   if (game.flag(enemy, 'preventsMove')) return;
   const angle = direction(player, enemy) + (back ? 0 : ai.side * Math.PI / 2);
@@ -558,6 +555,8 @@ export function enemyDefense(game, source, target, type, options, amount) {
     ai.parryUntil = 0;
     ai.guardBrokenUntil = game.time + .68;
   }
+  if (source?.side === 'player' && options.projectile && target.affixes.length && !options.defensePreview &&
+      eliteReflects(game, target, type, options.projectile)) return 0;
   if (source?.side === 'player' && !options.periodic && ai.parryUntil > game.time && !options.guardBreak) {
     if (!options.defensePreview) counterParry(game, target);
     return 0;
@@ -588,12 +587,18 @@ export function enemyHurt(game, target, amount, poise = 1) {
   }
   if (target.definition.id === 'grave-hound' && target.hp <= target.maxHp * .35) frenzy(game, target);
   if (ai.staggerUntil > game.time) return;
-  ai.poise = ((ai.poiseUntil ?? 0) > game.time ? ai.poise : 0) + amount * poise;
+  const sturdy = target.affixes.reduce((total, affix) => total / (affix.poiseMult ?? 1), 1);
+  ai.poise = ((ai.poiseUntil ?? 0) > game.time ? ai.poise : 0) + amount * poise * sturdy;
   ai.poiseUntil = game.time + .73;
   if (ai.poise >= target.definition.poise * (1 + (Math.max(1, game.room.screen.danger) - 1) * .05)) stagger(game, target);
 }
 
-export function enemyDied(game) {
+export function enemyDied(game, dead) {
+  if (dead && !dead.isBoss) {
+    if (dead.definition.death) game.effect('death', { x: dead.x, y: dead.y, radius: dead.radius, color: dead.definition.color,
+      death: dead.definition.death, role: dead.definition.role });
+    eliteDied(game, dead);
+  }
   for (const ally of game.room.enemies) {
     if (ally.hp > 0 && ally.definition.id === 'grave-hound') frenzy(game, ally);
   }
@@ -643,7 +648,7 @@ function matriarch(ctx) {
   if (ai.action || ai.motion) state.move ??= ai.action?.tell.shape === 'circle' ? 'Toll' : 'Dive';
 }
 
-function update(ctx, script) {
+export function update(ctx, script) {
   const { game, enemy, player, dt } = ctx;
   const ai = mind(enemy);
   const stunned = game.flag(enemy, 'preventsAttack');

@@ -83,8 +83,9 @@ const eastGrate = {
 };
 const behind = (door, layout) => ({ layout: { ...layout, terrain: [...layout.terrain, ...door.terrain] }, locks: [door.lock] });
 
-const d = 'marsh-diver', g = 'gumroot', t = 'rust-tinker', w = 'bog-witch', a = 'candle-acolyte';
-const m = 'tide-mourner', p = 'page-moth', k = 'binder';
+// Stage 7 rosters. Lagoon: mourner, diver, bell hand, barnacle knight. Archive: moth, binder, index wraith, ink scribe.
+const m = 'tide-mourner', d = 'marsh-diver', B = 'bell-hand', N = 'barnacle-knight';
+const p = 'page-moth', k = 'binder', I = 'index-wraith', X = 'ink-scribe';
 
 const layouts = {
   L1: room('reed-gate', [wall('sunk-roof', 190, 96, 330, 150), post('statue-head', 650, 232, 28),
@@ -141,35 +142,35 @@ const grappleExtra = (screen, id, echoes, gear) => withPockets(layouts[screen], 
 const rows = [
   ['L1', 'Reed Gate', 4, 2, 'quiet', { north: 'M7', south: 'L2', west: 'L3' }, [],
     { ...cairn(395, 250), story: [{ id: 'drowned-plaque', x: 590, y: 330 }] }],
-  ['L2', 'Plank Market', 4, 3, 'combat', { north: 'L1', east: 'L4', south: 'L5', west: 'L6' }, [[d, g], [t, g, m], [m, w]]],
+  ['L2', 'Plank Market', 4, 3, 'combat', { north: 'L1', east: 'L4', south: 'L5', west: 'L6' }, [[d, N, B], [m, B, N], [m, d, B]]],
   ['L3', 'Ferry Landing', 3, 2, 'npc', { east: 'L1', south: 'L6' }, []],
-  ['L4', 'Statue Shallows', 5, 3, 'combat', { west: 'L2', south: 'L7' }, [[m, d], [g, w, m], [d, t]],
+  ['L4', 'Statue Shallows', 5, 3, 'combat', { west: 'L2', south: 'L7' }, [[m, d, B], [N, N, B], [d, m, N]],
     grappleExtra('L4', 'cache-l4', 90, 'weapon')],
-  ['L5', 'Double Ferry', 4, 4, 'ambush', { north: 'L2', east: 'L7', west: 'L8' }, [[d, d, t], [m, g, w, d], [t, m, d]]],
+  ['L5', 'Double Ferry', 4, 4, 'ambush', { north: 'L2', east: 'L7', west: 'L8' }, [[d, d, B], [m, N, B, d], [B, m, d]]],
   ['L6', 'Bell Roofs', 3, 3, 'combat', { north: 'L3', east: 'L2', west: to('L10', { lock: 'tide-dive' }), down: 'D1' },
-    [[m, w], [g, d, t], [d, w, m]], behind(westDive, layouts.L6)],
-  ['L7', 'Idol Inlet', 5, 4, 'combat', { north: 'L4', west: 'L5', south: 'L9' }, [[g, m], [d, t, w], [m, m]],
+    [[m, B, d], [N, d, B], [d, B, m]], behind(westDive, layouts.L6)],
+  ['L7', 'Idol Inlet', 5, 4, 'combat', { north: 'L4', west: 'L5', south: 'L9' }, [[N, m, B], [d, N, B], [m, m, N]],
     cairn(225, 345)],
   ['L8', 'Stilt Houses', 3, 4, 'combat',
     { east: 'L5', down: to('D8', { lock: 'lift', gate: 'return-chute', point: { x: 230, y: 390 } }) },
-    [[d, g], [w, m, t], [g, m]], grappleExtra('L8', 'cache-l8', 100, 'infusion')],
+    [[d, N, B], [B, m, N], [N, m, d]], grappleExtra('L8', 'cache-l8', 100, 'infusion')],
   ['L9', 'The Drowned Dial', 5, 5, 'boss', { north: 'L7' }, 'drowned-vane'],
   ['L10', 'Undertow Grotto', 2, 3, 'treasure', { east: 'L6' }, [],
     { treasure: { x: 250, y: 270, ability: 'starfall', echoes: 170, rich: true } }],
   ['D1', 'Reading Stair', 3, 3, 'quiet', { up: 'L6', east: 'D2' }, [],
     { ...cairn(320, 270), story: [{ id: 'index-terminal', x: 600, y: 270 }] }],
-  ['D2', 'Card Hall', 4, 3, 'combat', { west: 'D1', south: 'D3', east: 'D4' }, [[a, p, p], [k, t, w], [p, p, a, t]],
+  ['D2', 'Card Hall', 4, 3, 'combat', { west: 'D1', south: 'D3', east: 'D4' }, [[I, p, p], [k, X, p], [p, p, I, X]],
     { ...grappleExtra('D2', 'cache-d2', 120, 'weapon'), story: [{ id: 'withdrawn-card', x: 615, y: 130 }] }],
-  ['D3', 'Flooded Stacks', 4, 4, 'combat', { north: 'D2', east: 'D5', west: 'D8' }, [[k, w, a], [p, p, t], [a, w, k, t]]],
+  ['D3', 'Flooded Stacks', 4, 4, 'combat', { north: 'D2', east: 'D5', west: 'D8' }, [[k, I, X], [p, p, X], [X, I, k, p]]],
   ['D4', 'Index Gallery', 5, 3, 'ambush', { west: 'D2', south: 'D5', east: to('D6', { lock: 'blink' }) },
-    [[p, p, a, t], [k, p, p, w, a], [t, a, w, k]], behind(eastGrate, layouts.D4)],
+    [[p, p, I, X], [k, p, p, I, X], [X, I, p, k]], behind(eastGrate, layouts.D4)],
   ['D5', 'Quiet Desk', 5, 4, 'quiet', { north: 'D4', west: 'D3', south: 'D7' }, [],
     { ...cairn(390, 270), story: [{ id: 'passenger-ledger', x: 620, y: 262 }] }],
   ['D6', 'Sealed Wing', 6, 3, 'treasure', { west: 'D4' }, [],
     { treasure: { x: 700, y: 270, ability: 'glassbound-seam', echoes: 220, rich: true } }],
   ['D7', 'Catalog Rotunda', 5, 5, 'boss', { north: 'D5' }, 'unbound-catalog'],
   ['D8', 'Return Chute', 3, 4, 'combat', { east: 'D3', up: to('L8', { lock: 'lift', gate: 'return-chute',
-    opensHere: true, lever: { x: 320, y: 150 }, point: { x: 230, y: 150 } }) }, [[t, a, w], [k, p, p], [w, k, a]]]
+    opensHere: true, lever: { x: 320, y: 150 }, point: { x: 230, y: 150 } }) }, [[X, I, p], [k, p, p], [I, k, X]]]
 ];
 
 export const LAGOON_ARCHIVE = rows.map(([id, name, x, y, type, links, encounter, extras = {}]) =>

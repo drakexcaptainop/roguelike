@@ -90,11 +90,11 @@ function click(root, label) {
   node.events.click();
 }
 
-test('the catalog bestiary and bosses reach 21 distinct roster drawings', () => {
+test('the catalog bestiary and bosses reach distinct roster drawings (21 old, more with stage 7)', () => {
   const game = new Game();
   const ids = [...game.catalog.enemies.list, ...game.catalog.bosses.list]
     .map(entry => entry.id).filter(id => id !== 'folio-anchor' && Object.hasOwn(rosterArt, id));
-  assert.equal(ids.length, 21);
+  assert.ok(ids.length >= 21);
   const silhouettes = ids.map(id => {
     const ctx = drawingContext();
     drawEnemy(ctx, { id, x: 100, y: 90, time: 1.25, stage: 2, windup: .5, flash: 1 });
@@ -102,7 +102,7 @@ test('the catalog bestiary and bosses reach 21 distinct roster drawings', () => 
     assert.ok(ctx.log.flat().filter(Number.isNaN).length === 0, id);
     return JSON.stringify(ctx.log);
   });
-  assert.equal(new Set(silhouettes).size, 21);
+  assert.equal(new Set(silhouettes).size, ids.length);
 });
 
 test('telegraphs preserve their safe annulus interior and the full width of a lane', () => {

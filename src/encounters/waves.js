@@ -2,25 +2,38 @@ import { BIOME_IDS } from '../world/biomes.js';
 import { eliteAffixes } from './behaviors.js';
 
 const finales = ['mother-gumroot', 'root-surveyor', 'drowned-vane', 'bell-tower-matriarch', 'unbound-catalog', 'last-kiln'];
+// The enemies each land draws from (stage 7). The test room, the balance script and the tests read this.
+export const LAND_POOLS = Object.freeze({
+  meadows: ['hedge-jack', 'pinwheel-pest', 'honeycap-brute', 'marble-slinger'],
+  whisperwood: ['hushling', 'thorn-listener', 'veil-stalker', 'moss-choir'],
+  rootways: ['burrow-grub', 'spore-puffer', 'knot-warden', 'rootweaver'],
+  lagoon: ['tide-mourner', 'marsh-diver', 'bell-hand', 'barnacle-knight'],
+  archive: ['page-moth', 'binder', 'index-wraith', 'ink-scribe'],
+  gallowmere: ['weeper', 'hearse-bearer', 'grave-hound', 'lamplighter'],
+  cellars: ['ash-crawler', 'kiln-thrall', 'cinder-sentinel', 'bone-furnace']
+});
+
+// Pools for the six retained floors, two rows each (first and second combat room). The Stormspire floor keeps
+// the old roster, which is saved for that land. The last floor borrows the Cellars.
 export const LAND_ENCOUNTERS = [
   [
-    [['gumroot', 'bramble-stalker'], ['gumroot', 'gumroot']],
-    [['rust-tinker', 'gumroot'], ['rust-tinker', 'bramble-stalker']]
+    [['honeycap-brute', 'hedge-jack'], ['pinwheel-pest', 'marble-slinger']],
+    [['marble-slinger', 'pinwheel-pest'], ['honeycap-brute', 'marble-slinger']]
   ], [
-    [['shellback', 'bramble-stalker']],
-    [['bog-witch', 'candle-acolyte']]
+    [['veil-stalker', 'hushling', 'thorn-listener']],
+    [['moss-choir', 'moss-choir', 'veil-stalker']]
   ], [
-    [['marsh-diver', 'gumroot'], ['marsh-diver', 'rust-tinker']],
-    [['marsh-diver', 'rust-tinker', 'bog-witch'], ['marsh-diver', 'gumroot', 'bog-witch']]
+    [['tide-mourner', 'barnacle-knight'], ['marsh-diver', 'barnacle-knight']],
+    [['bell-hand', 'marsh-diver', 'barnacle-knight'], ['bell-hand', 'tide-mourner', 'barnacle-knight']]
   ], [
     [['storm-harpy', 'rust-tinker'], ['storm-harpy', 'shellback']],
     [['lantern-duelist', 'storm-harpy'], ['lantern-duelist', 'shellback']]
   ], [
-    [['grave-hound', 'lantern-duelist', 'candle-acolyte'], ['grave-hound', 'candle-acolyte', 'bog-witch']],
-    [['grave-hound', 'grave-hound', 'bog-witch'], ['grave-hound', 'lantern-duelist', 'bog-witch', 'candle-acolyte']]
+    [['grave-hound', 'lamplighter', 'weeper'], ['grave-hound', 'grave-hound', 'weeper']],
+    [['hearse-bearer', 'weeper', 'grave-hound'], ['grave-hound', 'lamplighter', 'hearse-bearer', 'weeper']]
   ], [
-    [['lantern-duelist', 'candle-acolyte', 'shellback'], ['storm-harpy', 'lantern-duelist', 'candle-acolyte']],
-    [['grave-hound', 'storm-harpy', 'shellback'], ['grave-hound', 'lantern-duelist', 'shellback', 'candle-acolyte']]
+    [['ash-crawler', 'kiln-thrall', 'cinder-sentinel'], ['ash-crawler', 'ash-crawler', 'cinder-sentinel']],
+    [['bone-furnace', 'cinder-sentinel', 'ash-crawler'], ['ash-crawler', 'kiln-thrall', 'bone-furnace', 'cinder-sentinel']]
   ]
 ];
 

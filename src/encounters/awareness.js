@@ -31,7 +31,7 @@ export function aware(game, enemy, player, dt) {
   const ai = mind(enemy);
   const separation = distance(enemy, player);
   enemy.hidden = !ai.action && game.time >= (enemy.revealedUntil ?? 0) &&
-    enemy.definition.id === 'bramble-stalker' && onTerrain(game.room, enemy, 'grass');
+    (enemy.definition.id === 'bramble-stalker' || enemy.definition.hides) && onTerrain(game.room, enemy, 'grass');
   if (ai.awake) return game.time >= ai.alertUntil;
   if (enemy.hitFlash > 0 || separation < 96 || (separation < 465 && !player.hidden && game.lineOfSight(enemy, player))) {
     wakePack(game, enemy);
@@ -132,6 +132,8 @@ export function react(game, enemy, player, rules) {
 export function cancelAction(enemy) {
   const ai = mind(enemy);
   ai.action?.tell?.cancel();
+  for (const tell of ai.tells ?? []) tell.cancel?.();
+  ai.tells = null;
   ai.action = null;
   ai.motion = null;
   ai.evade = null;
@@ -161,4 +163,83 @@ export function stagger(game, enemy, label = 'STAGGER') {
   ai.ready = Math.max(ai.ready, game.time + 1.15);
   game.effect('word', { x: enemy.x, y: enemy.y - enemy.radius, label, color: '#fff0a6' });
   game.emit('stagger', { enemy, label });
+}
+
+// ---- Behavior kit: reusable moves for land behaviors -------------------------------------------------
+// Each helper only steers or answers a question; attacks are started by the caller through combat.js.
+
+// Walk around the player at `radius`, flipping direction on a fixed beat so two units never mirror.
+export function strafe(game, enemy, player, dt, radius, speed = .85) {
+  const ai = mind(enemy);
+  const flip = Math.floor(game.time / 1.7 + enemy.entityId * .37) % 2 ? 1 : -1;
+  steer(game, enemy, offset(player, direction(player, enemy) + flip * ai.side * .7, radius), dt, speed);
+}
+
+// Back away until `range` away from the player. Returns true while it still had to move.
+export function retreatToRange(game, enemy, player, dt, range, speed = 1) {
+  if (distance(enemy, player) >= range) return false;
+  steer(game, enemy, offset(enemy, direction(player, enemy), 70), dt, speed);
+  return true;
+}
+
+// Feature of terrain kind `kind` (grass by default) closest to the enemy, or undefined.
+export function nearestCover(game, enemy, kind = 'grass') {
+  return (game.room.terrain ?? []).filter(feature => feature.kind === kind && feature.x !== undefined)
+    .sort((a, b) => distance(enemy, a) - distance(enemy, b))[0];
+}
+
+// Hide and ambush: walk to cover and stay hidden until the player comes within `trigger`.
+// Returns 'ambush' when it is time to strike, 'hiding' while waiting, 'exposed' with no cover left.
+export function hideAndAmbush(game, enemy, player, dt, trigger = 150) {
+  const cover = nearestCover(game, enemy);
+  if (!cover) return 'exposed';
+  const inside = distance(enemy, cover) <= (cover.radius ?? 40) * .7;
+  if (!inside) {
+    steer(game, enemy, cover, dt, 1.1);
+    return 'hiding';
+  }
+  enemy.hidden = true;
+  return distance(enemy, player) <= trigger ? 'ambush' : 'hiding';
+}
+
+// Circle until a commit time, then say go. The caller sets `ai.commitAt` again after its attack.
+export function circleAndCommit(game, enemy, player, dt, radius, { baitUntil = 1.3 } = {}) {
+  const ai = mind(enemy);
+  ai.commitAt ??= game.time + baitUntil + (enemy.entityId % 3) * .35;
+  if (game.time >= ai.commitAt) return true;
+  strafe(game, enemy, player, dt, radius);
+  return false;
+}
+
+export const scheduleCommit = (game, enemy, delay = 1.6) => { mind(enemy).commitAt = game.time + delay + (enemy.entityId % 3) * .3; };
+
+// Units sharing `definition.formation` advance as a line behind the lowest id. Splitting one away from
+// the line (more than 170 px) breaks it, and the broken unit fights alone.
+export function formationAdvance(game, enemy, player, dt, speed = .75) {
+  const ai = mind(enemy);
+  const line = game.room.enemies.filter(other => other.hp > 0 && other.definition.formation === enemy.definition.formation)
+    .sort((a, b) => a.entityId - b.entityId);
+  const leader = line[0];
+  if (!leader || leader === enemy || ai.broken) {
+    steer(game, enemy, player, dt, speed);
+    return 'leader';
+  }
+  if (distance(enemy, leader) > 170) {
+    ai.broken = true;
+    game.effect('word', { x: enemy.x, y: enemy.y - enemy.radius * 2, label: 'BROKEN', color: '#ffd9a0' });
+    return 'broken';
+  }
+  const forward = direction(leader, player);
+  const slot = line.indexOf(enemy);
+  const spot = offset(offset(leader, forward + Math.PI / 2, (slot % 2 ? 1 : -1) * Math.ceil(slot / 2) * 58), forward, -8);
+  steer(game, enemy, spot, dt, speed + .12);
+  return 'line';
+}
+
+// Does the player look like they are about to dash, heal or stand still? Small-scale reading.
+export function playerHabit(game, player) {
+  if (game.time - (player.dashedAt ?? -Infinity) < .6) return 'dash';
+  if (player.drinking > 0) return 'heal';
+  if (game.time - (player.movedAt ?? game.room.enteredAt) > .65) return 'still';
+  return null;
 }

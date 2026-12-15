@@ -2,6 +2,7 @@ import { group } from './resources.js';
 import { buildWeaponModel } from './weapon-model.js';
 import { findInfusion, starterWeapon } from '../../heroes/weapons.js';
 import { deepBodies, hoverHeight } from './deep-actors.js';
+import { roleStyle } from '../../presentation/role-style.js';
 
 const ink = '#2d2937';
 const brass = '#b98955';
@@ -307,6 +308,12 @@ export function model(parent, art, actor) {
     }
     m(body, 'jewel', '#f2ba64', 0, 13, 13, 6, 7, 6);
   } else creature(body, m, id, color, feet, arms);
+  // Every enemy carries its role as a coloured sash and back-plate, so a roster reads by role at a glance.
+  const role = roleStyle(definition.role);
+  if (role && !champions.has(id) && definition.side !== 'player') {
+    m(body, 'box', role.color, 0, 8, 0, 18, 2.2, 14, 'glow').scale.set(1, 1, 1);
+    m(body, 'jewel', role.color, 0, 20, -12, 5, 7, 2.4, 'glow');
+  }
   const cue = m(root, 'jewel', '#ffd092', 0, 47 * size, 0, 6, 8, 6, 'glow');
   const rings = {
     ward: '#b9ddff', elite: '#ffd085', guard: '#b8d0a0', parry: '#ffe3a1',
@@ -423,5 +430,5 @@ export function model(parent, art, actor) {
     }
     return { state, color: rings[state], height: (champions.has(id) ? 46 : 43) * size + body.position.y };
   }
-  return { root, update, tetherKey: {} };
+  return { root, update, tetherKey: {}, markerKey: {}, auraKey: {} };
 }

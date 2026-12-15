@@ -1,11 +1,25 @@
 import { clamp, direction, distance } from '../engine/math.js';
+import { DAMAGE_COLOR } from '../engine/damage.js';
 import { mind, offset, stagger } from './awareness.js';
 
-export const ring = (point, radius) => ({ x: point.x, y: point.y, radius, shape: 'circle' });
+// `shape` is what the engine draws and tests (circle, cone, line). `style` is the telegraph style the
+// visuals pick a look for: cone, lane, ring, glyph, puddle, trail, arc, line (a pull).
+export const TELEGRAPH_STYLES = Object.freeze(['cone', 'lane', 'ring', 'glyph', 'puddle', 'trail', 'arc', 'line']);
+// A warning always lasts this long: fast attacks at least .35 s, heavy ones at least .6 s.
+export const MIN_TELL = Object.freeze({ fast: .35, heavy: .6 });
+export const tellColor = type => DAMAGE_COLOR[type] ?? DAMAGE_COLOR.PHYSICAL;
+
+export const ring = (point, radius) => ({ x: point.x, y: point.y, radius, shape: 'circle', style: 'ring' });
 export const cone = (enemy, angle, length, spread = .75) =>
-  ({ x: enemy.x, y: enemy.y, angle, length, spread, shape: 'cone' });
+  ({ x: enemy.x, y: enemy.y, angle, length, spread, shape: 'cone', style: 'cone' });
 export const lane = (enemy, angle, length, width) =>
-  ({ x: enemy.x, y: enemy.y, angle, length, width, shape: 'line' });
+  ({ x: enemy.x, y: enemy.y, angle, length, width, shape: 'line', style: 'lane' });
+export const glyph = (point, radius = 26) => ({ ...ring(point, radius), style: 'glyph' });
+export const puddle = (point, radius) => ({ ...ring(point, radius), style: 'puddle' });
+export const trail = (enemy, angle, length, width = 26) => ({ ...lane(enemy, angle, length, width), style: 'trail' });
+export const arc = (enemy, angle, length, spread = 1.1) => ({ ...cone(enemy, angle, length, spread), style: 'arc' });
+// A line from the caster that ends in a pull on the player.
+export const pullLine = (enemy, angle, length, width = 18) => ({ ...lane(enemy, angle, length, width), style: 'line' });
 
 export function canStart(game, enemy, magical = false) {
   const ai = mind(enemy);
@@ -13,8 +27,9 @@ export function canStart(game, enemy, magical = false) {
     !ai.action && !ai.motion && !ai.reaction && !game.flag(enemy, 'preventsAttack') && !(magical && game.flag(enemy, 'preventsCast'));
 }
 
-export function windup(game, enemy, shape, delay, strike, { color = '#ffc38f', recovery = .42, magical = false } = {}) {
+export function windup(game, enemy, shape, delay, strike, { color = '#ffc38f', recovery = .42, magical = false, heavy = false } = {}) {
   if (magical && game.flag(enemy, 'preventsCast')) return;
+  delay = Math.max(delay, heavy ? MIN_TELL.heavy : MIN_TELL.fast);
   const ai = mind(enemy);
   enemy.windup = delay;
   enemy.hidden = false;
@@ -124,4 +139,65 @@ export function deflectBomb(game, source, bomb) {
     }
   });
   return 1;
+}
+
+// Delayed and chained telegraphs: each step warns, waits, then hits, then the next step warns. All steps
+// belong to one action, so a stagger cancels the whole chain. steps: [{ shape, delay, color?, hit() }].
+export function chain(game, enemy, steps, { recovery = .5, magical = false } = {}) {
+  if (!steps.length || (magical && game.flag(enemy, 'preventsCast'))) return;
+  const ai = mind(enemy);
+  enemy.hidden = false;
+  const action = { magical, started: game.time, delay: steps[0].delay };
+  ai.action = action;
+  const total = steps.reduce((sum, step) => sum + Math.max(step.delay, MIN_TELL.fast), 0);
+  enemy.revealedUntil = game.time + total + recovery + .25;
+  const play = index => {
+    const step = steps[index];
+    const delay = Math.max(step.delay, step.heavy ? MIN_TELL.heavy : MIN_TELL.fast);
+    enemy.windup = delay;
+    action.tell = game.telegraph(enemy, { ...step.shape, delay, color: step.color ?? '#ffc38f', onResolve() {
+      if (ai.action !== action) return;
+      step.hit?.();
+      if (ai.action !== action) return;
+      if (index + 1 < steps.length) {
+        play(index + 1);
+        return;
+      }
+      ai.action = null;
+      enemy.windup = 0;
+      ai.strikeUntil = game.time + .16;
+      ai.recoverUntil = game.time + recovery;
+      ai.ready = game.time + enemy.definition.cooldown;
+    } });
+    if (!action.tell) { ai.action = null; enemy.windup = 0; }
+  };
+  play(0);
+}
+
+// A ground hazard that belongs to `owner` and ends by itself: a puddle, a trail segment, a spore cloud.
+// It hurts or marks the owner's opponents on a fixed beat. `style` is 'puddle' or 'trail'.
+export function hazard(game, owner, center, { radius = 40, duration = 3, interval = .5, damage = 0, type = 'MAGICAL',
+  style = 'puddle', status, color } = {}) {
+  return game.zone(owner, center, { radius, duration, interval, damage, type, status, style, kind: style,
+    color: color ?? tellColor(type), hazardOwner: owner });
+}
+
+// A shot that rebounds off walls `bounces` times, for marbles and ricochets.
+export function bounceShot(game, enemy, angle, { speed = 300, range = 360, damage = enemy.damage, type = enemy.definition.type,
+  bounces = 2, radius = 8, color } = {}) {
+  return game.fire(enemy, angle, { speed, range, damage, type, wallBounces: bounces, radius, color: color ?? tellColor(type) });
+}
+
+// Status helpers named for the contract: slow, root, mark, burn, pull.
+export function inflict(game, enemy, target, id, duration, power) {
+  if (id === 'pull') {
+    game.applyStatus(target, 'pull', Math.min(duration, .6), { source: enemy });
+    return;
+  }
+  game.applyStatus(target, id, duration, { source: enemy, power });
+}
+
+export function pullPlayer(game, enemy, player, pixels = 90) {
+  inflict(game, enemy, player, 'pull', .35);
+  return game.pull(player, enemy, pixels);
 }

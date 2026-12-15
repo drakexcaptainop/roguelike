@@ -1,5 +1,6 @@
 import { landEnemies } from './land-enemies.js';
 import { graveEnemies } from './grave-enemies.js';
+import { overhaulEnemies } from './overhaul-enemies.js';
 import { TAU, diamond, ellipse, line, polygon } from './paint.js';
 
 const INK = '#15121e';
@@ -100,6 +101,7 @@ function folioAnchor(ctx, color, motion) {
 export const rosterArt = Object.freeze({
   ...landEnemies,
   ...graveEnemies,
+  ...overhaulEnemies,
   'root-surveyor': { draw: rootSurveyor, color: '#d1f18b', height: 42, boss: true },
   'drowned-vane': { draw: drownedVane, color: '#8bf1df', height: 49, boss: true },
   'unbound-catalog': { draw: unboundCatalog, color: '#d0beff', height: 46, boss: true, hovering: true },

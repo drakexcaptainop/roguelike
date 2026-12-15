@@ -9,6 +9,7 @@ world view, HTML/CSS for the HUD, synthesized Web Audio. No build step.
 - `npm start` runs `server.js` on http://localhost:5173 (the game).
 - http://localhost:5173/dev.html is the test room: spawn enemies and bosses, pick classes, weapons,
   abilities and arenas. Add new content in `src/dev/workshop.js`; see `src/dev/README.md`.
+- `node test-support/enemy-balance.js` prints the enemy balance table (hit share per class, group kill times).
 - `npm test` runs the whole headless suite (`node --test`, folder `tests/`). It must end with 0
   failures before you report work as done.
 - If port 5173 is busy a server is probably already running. Reuse it; do not start a second one and
@@ -18,13 +19,14 @@ world view, HTML/CSS for the HUD, synthesized Web Audio. No build step.
 - `src/engine/`: deterministic 2D simulation. `game.step(dt, input)` advances it (input has x, y,
   aim, attack, dash, drink, interact). Campaign, saves, forge, ferry, NPC state live here.
 - `src/heroes/`: classes (rogue, priest, warlock, druid), abilities, movement abilities.
-- `src/encounters/`: enemies, behaviors, loot, relics, and `boss/` (boss moves, phases, arenas).
+- `src/encounters/`: enemies, behaviors, loot, relics, and `boss/` (boss moves, phases, arenas). `lands/` has one file per
+  land with its roster, `squad.js` coordinates a room's enemies, `elites.js` holds the elite affixes.
 - `src/world/`: screens, regions, layouts, locks, story. `src/world/scene/` is the three.js
   presentation of them.
 - `src/presentation/`, `src/cards/`, `src/art/`, `src/audio/`, `src/app.js`: UI, icons, art, music.
 - `src/dev/`: test room. `tests/`: all tests. `docs/`: architecture and design specs.
 - Read `docs/ARCHITECTURE.md` first, then `docs/design/world/` (01 story, 02 world map, 03 NPCs; 05
-  to 16 are the staged build specs, 16 being the latest).
+  to 17 are the staged build specs, 17 being the latest: the enemy overhaul).
 
 ## Rules
 - The simulation stays deterministic and free of DOM and three.js. Visuals only read game state.

@@ -2,6 +2,7 @@
 // Each builder may return `animate(motion, reduced)` for parts the shared poses do not move.
 import { group, TAU } from './resources.js';
 import { graveBodies, graveHover } from './grave-actors.js';
+import { rosterBodies, rosterHover } from './roster-bodies.js';
 
 const ink = '#1b2029';
 const paper = '#e9e0c4';
@@ -172,8 +173,8 @@ function unboundCatalog(body, m, color, feet, arms) {
 
 export const deepBodies = Object.freeze({
   'tide-mourner': tideMourner, 'page-moth': pageMoth, binder, oss,
-  'drowned-vane': drownedVane, 'unbound-catalog': unboundCatalog, ...graveBodies
+  'drowned-vane': drownedVane, 'unbound-catalog': unboundCatalog, ...graveBodies, ...rosterBodies
 });
 
 // How high each floats above the floor.
-export const hoverHeight = Object.freeze({ 'page-moth': 9, 'unbound-catalog': 7, ...graveHover });
+export const hoverHeight = Object.freeze({ 'page-moth': 9, 'unbound-catalog': 7, ...graveHover, ...rosterHover });

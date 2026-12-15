@@ -38,8 +38,9 @@ const skullGrate = {
   lock: { lock: 'blink', label: LOCK_ACTION.blink, banks: [{ x: 748, y: 270 }, { x: 828, y: 270 }] }
 };
 
-const h = 'grave-hound', d = 'lantern-duelist', a = 'candle-acolyte', w = 'bog-witch';
-const e = 'weeper', b = 'hearse-bearer', k = 'binder', c = 'ash-crawler', t = 'kiln-thrall';
+// Stage 7 rosters. Gallowmere: hound, lamplighter, weeper, hearse bearer. Cellars: crawler, thrall, sentinel, furnace.
+const h = 'grave-hound', l = 'lamplighter', e = 'weeper', b = 'hearse-bearer';
+const c = 'ash-crawler', t = 'kiln-thrall', s = 'cinder-sentinel', f = 'bone-furnace';
 
 const layouts = {
   G1: room('mourners-gate', [fence(180, 118, 360, 132), fence(600, 118, 780, 132), lamp(250, 385), lamp(715, 385),
@@ -119,23 +120,23 @@ export const GALLOWMERE_OLD_CACHES = Object.freeze({
 const rows = [
   ['G1', 'Mourners’ Gate', 7, -2, 'quiet', { west: 'W9', east: 'G2', south: 'G4' }, [],
     { ...cairn(475, 250), story: [{ id: 'mourners-register', x: 560, y: 215 }] }],
-  ['G2', 'Lamplit Avenue', 8, -2, 'combat', { west: 'G1', east: 'G3', south: 'G5' }, [[h, h, w], [d, e, a, h], [e, e, d]]],
+  ['G2', 'Lamplit Avenue', 8, -2, 'combat', { west: 'G1', east: 'G3', south: 'G5' }, [[h, h, e], [l, e, h], [e, e, l, h]]],
   ['G3', 'Chapel Square', 9, -2, 'npc', { west: 'G2', south: 'G6' }, [],
     { story: [{ id: 'candle-window', x: 630, y: 192 }] }],
-  ['G4', 'Coffin Row', 7, -1, 'combat', { north: 'G1', east: 'G5', south: 'G7' }, [[b, h, a], [d, d, e, w], [h, e, b]],
+  ['G4', 'Coffin Row', 7, -1, 'combat', { north: 'G1', east: 'G5', south: 'G7' }, [[b, h, e], [l, l, e, h], [h, e, b]],
     withPockets(layouts.G4, [extra('cache-g4', 'tr', 'tide-dive', 110, 'infusion')])],
   ['G5', 'Tolling Crossroads', 8, -1, 'ambush', { north: 'G2', west: 'G4', east: 'G6', south: 'G8' },
-    [[h, h, d, w], [b, e, a, h, d], [e, e, w, d]]],
+    [[h, h, l, e], [b, e, h, l], [e, e, l, h]]],
   ['G6', 'Raven Rooftops', 9, -1, 'combat', { north: 'G3', west: 'G5', east: to('G9', { lock: 'grapple' }) },
-    [[e, e, h], [d, w, a, e], [b, d, a]], behind(brokenSpan, layouts.G6)],
-  ['G7', 'Iron Fence Maze', 7, 0, 'combat', { north: 'G4', east: 'G8' }, [[h, d, b], [a, w, h, d], [e, h, h]]],
+    [[e, e, h], [l, e, h, e], [b, l, e]], behind(brokenSpan, layouts.G6)],
+  ['G7', 'Iron Fence Maze', 7, 0, 'combat', { north: 'G4', east: 'G8' }, [[h, l, b], [e, h, l, h], [e, h, h]]],
   ['G8', 'Hearse Yard', 8, 0, 'combat', { north: 'G5', west: 'G7', east: 'G10', south: 'G11', down: 'K1' },
-    [[b, h, h, w], [d, d, a], [e, w, b]], cairn(400, 245)],
+    [[b, h, h, e], [l, l, e], [e, e, b]], cairn(400, 245)],
   ['G9', 'Widow’s Belfry Stair', 10, -1, 'treasure', { west: 'G6' }, [],
     { treasure: { x: 650, y: 270, ability: 'thorn-circuit', echoes: 240, rich: true, item: 'moonwax' } }],
   ['G10', 'Fog Market', 9, 0, 'ambush', { west: 'G8',
     east: to('G12', { lock: 'gap', leapPoint: { x: 809, y: 270 }, arrivalPoint: { x: 809, y: 270 } }) },
-  [[e, e, b, a], [h, h, d, e, w], [b, d, w, a, e]],
+  [[e, e, b, h], [h, h, l, e, b], [b, l, e, e, h]],
   { layout: { ...layouts.G10, terrain: [...layouts.G10.terrain, { ...rect('void', 'ledge', 836, 62, 868, 478), leapOnly: true }] } }],
   ['G11', 'Bell Warden’s Court', 8, 1, 'boss', { north: 'G8',
     up: { to: null, lock: 'bell-lift', closed: true, gate: 'bell-lift', label: 'Lift locked',
@@ -147,18 +148,18 @@ const rows = [
     story: [{ id: 'mausoleum-tablet', x: 520, y: 330 }],
     layout: { ...layouts.G12, terrain: [...layouts.G12.terrain, { ...rect('void', 'ledge', 95, 62, 130, 478), leapOnly: true }] } }],
   ['K1', 'Cellar Stair', 8, 0, 'quiet', { up: 'G8', east: 'K2' }, [], { ...cairn(400, 250) }],
-  ['K2', 'Ossuary Hall', 9, 0, 'combat', { west: 'K1', south: 'K3', east: 'K4' }, [[c, c, t, a], [h, t, k, c, a], [c, c, h, t]],
+  ['K2', 'Ossuary Hall', 9, 0, 'combat', { west: 'K1', south: 'K3', east: 'K4' }, [[c, c, t, s], [f, t, c, s], [c, c, f, t]],
     story('ossuary-tags', 420, 360)],
-  ['K3', 'Ash Drifts', 9, 1, 'combat', { north: 'K2', east: 'K5', west: 'K8' }, [[c, c, c, t], [t, t, k, a], [h, c, c, t, a]]],
+  ['K3', 'Ash Drifts', 9, 1, 'combat', { north: 'K2', east: 'K5', west: 'K8' }, [[c, c, c, t], [t, t, s, c], [f, c, c, s]]],
   ['K4', 'Skull Gallery', 10, 0, 'ambush', { west: 'K2', south: 'K5', east: to('K6', { lock: 'blink' }) },
-    [[c, c, t, t, a], [k, t, h, c, a, c], [t, t, k, c, h]], skullGallery()],
+    [[c, c, t, t, s], [f, t, s, c, c], [t, t, f, c, s]], skullGallery()],
   ['K5', 'Cold Hearth', 10, 1, 'quiet', { north: 'K4', west: 'K3', south: 'K7' }, [],
     { ...cairn(480, 255), story: [{ id: 'cold-hearth', x: 620, y: 345 }] }],
   ['K6', 'Bone Vault', 11, 0, 'treasure', { west: 'K4' }, [],
     { treasure: { x: 690, y: 270, ability: 'shelter-kiln', echoes: 320, rich: true } }],
   ['K7', 'The Last Kiln', 10, 2, 'boss', { north: 'K5' }, 'last-kiln'],
   ['K8', 'Cinder Chute', 8, 1, 'combat', { east: 'K3', up: to('G11', { lock: 'lift', gate: 'cinder-chute',
-    opensHere: true, lever: { x: 320, y: 150 }, point: { x: 230, y: 150 } }) }, [[c, t, h, a], [k, k, t, c, a], [c, c, t, t]]]
+    opensHere: true, lever: { x: 320, y: 150 }, point: { x: 230, y: 150 } }) }, [[c, t, s, c], [f, s, t, c], [c, c, t, t]]]
 ];
 
 export const GALLOWMERE_CELLARS = rows.map(([id, name, x, y, type, links, encounter, extras = {}]) =>

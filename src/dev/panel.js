@@ -2,6 +2,9 @@ import { eliteAffixes } from '../encounters/behaviors.js';
 import { qualities } from '../heroes/weapons.js';
 import { SLOT_KEYS } from '../engine/game.js';
 import { emptyLoadout } from './sandbox.js';
+import { enemyGroups } from '../encounters/lands/index.js';
+import { roleStyle } from '../presentation/role-style.js';
+import { eliteStyle } from '../presentation/elite-style.js';
 
 function node(tag, props = {}, ...children) {
   const element = Object.assign(document.createElement(tag), props);
@@ -25,7 +28,12 @@ export function createPanel(game, root, { workshop, prefs, save, arena }) {
 
   function select(options, value, onChange) {
     const box = node('select');
-    for (const [id, text] of options) box.append(node('option', { value: id, textContent: text }));
+    // An entry `{ group, items }` becomes an optgroup of [id, text] pairs.
+    const option = ([id, text]) => node('option', { value: id, textContent: text });
+    for (const entry of options) {
+      if (Array.isArray(entry)) box.append(option(entry));
+      else box.append(node('optgroup', { label: entry.group }, ...entry.items.map(option)));
+    }
     box.value = value;
     if (box.selectedIndex < 0) box.selectedIndex = 0;
     box.addEventListener('change', () => { if (game.player) onChange(box.value); done(); });
@@ -55,9 +63,21 @@ export function createPanel(game, root, { workshop, prefs, save, arena }) {
   let noticed;
   game.on('bossRead', ({ habit, label: line }) => { noticed = { habit, line, at: game.time }; });
   game.on('room', () => { noticed = undefined; });
-  const enemyIds = entries(catalog.enemies);
+  // Enemies grouped by land, each tagged with its role; old and test enemies follow in their own groups.
+  const enemyLabel = entry => label(entry) + (roleStyle(entry.role) ? ' · ' + roleStyle(entry.role).label : '');
+  const landed = new Set();
+  const enemyIds = [...enemyGroups().map(land => {
+    const items = land.ids.filter(id => catalog.enemies.has(id)).map(id => {
+      landed.add(id);
+      return [id, enemyLabel(catalog.enemies.get(id))];
+    });
+    return { group: land.name, items };
+  }).filter(group => group.items.length),
+  { group: 'Other', items: catalog.enemies.list.filter(entry => !landed.has(entry.id)).map(entry => [entry.id, label(entry)]) }]
+    .filter(group => Array.isArray(group) || group.items.length);
+  const enemyFlat = enemyIds.flatMap(group => group.items ?? [group]);
   const bossIds = entries(catalog.bosses);
-  if (!catalog.enemies.has(prefs.enemy)) prefs.enemy = 'dummy-plain';
+  if (!catalog.enemies.has(prefs.enemy)) prefs.enemy = enemyFlat.some(([id]) => id === 'dummy-plain') ? 'dummy-plain' : enemyFlat[0][0];
   if (!catalog.bosses.has(prefs.boss)) prefs.boss = bossIds[0][0];
   prefs.count ??= 1;
   prefs.elite ??= '';
@@ -104,7 +124,7 @@ export function createPanel(game, root, { workshop, prefs, save, arena }) {
       section('Enemies',
         row('Enemy', select(enemyIds, prefs.enemy, id => { prefs.enemy = prefs.last = id; })),
         row('Count', select([1, 2, 3, 5, 8].map(n => [n, n]), prefs.count, n => { prefs.count = Number(n); })),
-        row('Elite', select([['', 'No'], ...eliteAffixes.map(a => [a.id, a.id])], prefs.elite, id => { prefs.elite = id; })),
+        row('Elite', select([['', 'No'], ...eliteAffixes.map(a => [a.id, eliteStyle(a).tag + ' · ' + eliteStyle(a).line])], prefs.elite, id => { prefs.elite = id; })),
         row('Danger', select([1, 2, 3, 4, 5].map(n => [n, n]), prefs.danger, n => {
           prefs.danger = Number(n);
           game.setDanger(prefs.danger);

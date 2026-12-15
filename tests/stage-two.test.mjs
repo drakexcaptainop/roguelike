@@ -33,7 +33,8 @@ function clear(game, match = () => true) {
     if (enemy.ai) enemy.ai.parryUntil = 0;
     game.damage(game.player, enemy, 10000, 'PURE');
   }
-  if (game.mode === 'playing') game.step(STEP);
+  // A volatile elite's blast still has to go off before the room counts as clear.
+  for (let tick = 0; tick < 240 && game.mode === 'playing' && !game.room.cleared; tick++) game.step(STEP);
 }
 function examine(game, id) {
   const anchor = game.campaign.points().find(p => p.id === id) ?? game.room.screen.story?.find(p => p.id === id);

@@ -5,6 +5,8 @@ import { statuses } from '../heroes/statuses.js';
 import { enemies } from '../encounters/enemies.js';
 import { bosses } from '../encounters/bosses.js';
 import { behaviors } from '../encounters/behaviors.js';
+import { landBehaviors } from '../encounters/lands/index.js';
+import { enemyStatuses } from '../encounters/status.js';
 import { items, dropTables, relics } from '../encounters/loot.js';
 import { biomes } from '../world/biomes.js';
 import { registry } from './registry.js';
@@ -25,7 +27,7 @@ export function createCatalog(extra = {}) {
       throw new Error('Invalid ability: ' + ability.id);
     }
   });
-  const ai = registry('behavior', all(behaviors, 'behaviors'));
+  const ai = registry('behavior', all([...behaviors, ...landBehaviors], 'behaviors'));
   const pickups = registry('item', all(items, 'items'));
   const runRelics = registry('relic', all(relics, 'relics'));
   const loot = registry('drop table', all(dropTables, 'dropTables'), table => {
@@ -51,7 +53,7 @@ export function createCatalog(extra = {}) {
       checkType(hero.weapon.type);
     }),
     abilities: spellbook,
-    statuses: registry('status', all(statuses, 'statuses'), status => {
+    statuses: registry('status', all([...statuses, ...enemyStatuses], 'statuses'), status => {
       if (status.onTick && !(status.interval > 0)) throw new Error('Invalid status interval: ' + status.id);
     }),
     enemies: registry('enemy', all(enemies, 'enemies'), checkEnemy),

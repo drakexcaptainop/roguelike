@@ -5,7 +5,7 @@ import { eliteAffixes } from '../src/encounters/behaviors.js';
 import { bestiary } from '../src/encounters/enemies.js';
 import { createRewardState, dropTables, relics, rollDrops, rollEnemyRewards } from '../src/encounters/loot.js';
 import { castWithRelics } from '../src/encounters/relics/index.js';
-import { encounter, floorEncounter, scaleEnemy } from '../src/encounters/waves.js';
+import { LAND_POOLS, encounter, floorEncounter, scaleEnemy } from '../src/encounters/waves.js';
 import { createCatalog } from '../src/engine/catalog.js';
 import { Game, STEP } from '../src/engine/game.js';
 import { distance, randomSource } from '../src/engine/math.js';
@@ -40,14 +40,9 @@ function startBoss(id) {
 
 test('seeded drafts obey encounter bounds, native pools, scaling and elite limits', () => {
   const catalog = createCatalog();
-  const pools = [
-    'gumroot rust-tinker bramble-stalker',
-    'bramble-stalker shellback bog-witch candle-acolyte',
-    'marsh-diver gumroot bog-witch rust-tinker',
-    'storm-harpy shellback rust-tinker lantern-duelist',
-    'grave-hound lantern-duelist candle-acolyte bog-witch',
-    'lantern-duelist grave-hound shellback candle-acolyte storm-harpy'
-  ].map(pool => pool.split(' '));
+  // Stage 7: floors draw from their land's roster; the Stormspire floor keeps the old one for later.
+  const pools = [LAND_POOLS.meadows, LAND_POOLS.whisperwood, LAND_POOLS.lagoon,
+    'storm-harpy shellback rust-tinker lantern-duelist'.split(' '), LAND_POOLS.gallowmere, LAND_POOLS.cellars];
   assert.equal(bestiary.length, 17);
   assert.equal(new Set(bestiary.map(enemy => enemy.behavior)).size, 17);
   assert.equal(bossDefinitions.length, 4);

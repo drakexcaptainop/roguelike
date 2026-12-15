@@ -13,6 +13,9 @@ import { decodeJourney, encodeJourney } from './journey-save.js';
 import { hitCover, onTerrain, updateHazards } from '../world/terrain.js';
 import { availablePoint, movementPath } from '../encounters/navigation.js';
 import { enemyDefense, enemyDied, enemyHurt } from '../encounters/behaviors.js';
+import { eliteSpawned, updateElites } from '../encounters/elites.js';
+import { updateSquad } from '../encounters/squad.js';
+import { dangerScale } from '../encounters/difficulty.js';
 import { clearArena } from '../encounters/boss/arena.js';
 import { cancelAction, mind, stagger, steer } from '../encounters/awareness.js';
 import { deflectBomb, updateBombs } from '../encounters/combat.js';
@@ -877,12 +880,12 @@ export class Game {
     const hpScale = definition.id === 'mother-gumroot' ? .84 :
       definition.id === 'root-surveyor' && this.room.screen.id === 'R7' ? .94 :
       definition.id === 'unbound-catalog' && this.room.screen.id === 'D7' ? .9 :
-      boss || definition.encounterScaled ? 1 : .86 + (danger - 1) * .16;
+      boss || definition.encounterScaled ? 1 : dangerScale(danger).hp;
     const enemy = actor(definition, point, 'enemy', this.nextEntityId++, hpScale);
     enemy.isBoss = boss;
     if (boss) enemy.bossDamageScale = definition.id === 'mother-gumroot' ? .74 :
       (definition.id === 'root-surveyor' && this.room.screen.id === 'R7' ? .89 : 1);
-    else if (!definition.encounterScaled) enemy.damage *= .88 + (danger - 1) * .12;
+    else if (!definition.encounterScaled) enemy.damage *= dangerScale(danger).damage;
     // Feeding Ilse's candle makes the mourners of Gallowmere a little harder.
     if (!boss && this.room.screen.region === 'gallowmere' && this.campaign.data.ilse.state === 'kept') {
       enemy.hp = enemy.maxHp = Math.round(enemy.maxHp * 1.08);
@@ -893,6 +896,7 @@ export class Game {
       enemy.resist += affix.resist ?? 0;
       enemy.speed *= affix.speed ?? 1;
     }
+    if (!boss) eliteSpawned(this, enemy);
     return enemy;
   }
 
@@ -1284,7 +1288,7 @@ export class Game {
     if (killed && target.side === 'enemy') {
       this.cancelSource(target, true);
       if (target.isBoss && this.room) clearArena(this, target);
-      enemyDied(this);
+      enemyDied(this, target);
       if (target.isBoss && this.room) {
         for (const add of this.room.enemies) {
           if (add.owner !== target) continue;
@@ -1760,7 +1764,9 @@ export class Game {
     if (this.mode !== 'playing' || this.room !== room) return;
     updateHazards(this);
     updateBombs(this);
+    if (room.enemies.length) updateSquad(this);
     for (const enemy of [...room.enemies]) {
+      if (enemy.hp > 0 && enemy.affixes.length && !enemy.isBoss && this.time >= room.arrivalUntil) updateElites(this, enemy, this.quarry(), dt);
       if (enemy.hp > 0 && !enemy.mirrorWeapon && (!this.flag(enemy, 'preventsAttack') || enemy.definition.poise) &&
           this.time >= room.arrivalUntil) {
         this.catalog.behaviors.get(enemy.definition.behavior).update({ game: this, enemy, player: this.quarry(), dt });

@@ -37,3 +37,11 @@ Cut the entry out of `workshop.js` and paste it into the game's list, with its h
 weapons and infusions `src/heroes/weapons.js`, abilities `src/heroes/abilities.js`,
 classes `src/heroes/classes.js`, enemies `src/encounters/enemies.js`, bosses `src/encounters/bosses.js`,
 behaviors `src/encounters/behaviors.js`. Placing it in the world is `src/world/world.js`.
+
+## Enemies by land
+
+`enemyListing(catalog)` in `sandbox.js` returns `[{ land, name, ids }]`: the seven land rosters of stage 7 in world order,
+then "Other" (old ids, dummies, workshop enemies). Every enemy appears once. Each roster enemy has a `role`, at least two
+`attacks`, a `weakness` and a `death` effect, so the panel can show them. New land content goes in
+`src/encounters/lands/<land>.js`; workshop enemies are still the place for experiments. Elites: the Elite menu lists all nine
+affixes (`ironbound`, `inkwarded`, `fleet`, `volatile`, `vengeful`, `shielded`, `summoner`, `mirror`, `hunter`).
