@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14131b">
+  <title>Hollow Cairn</title>
+  <link rel="stylesheet" href="/src/cards/cards.css">
+  <link rel="stylesheet" href="/src/presentation/styles.css">
+  <script type="importmap">{"imports":{"#three":"/vendor/three/three.module.js"}}</script>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <main class="stage" aria-label="Hollow Cairn">
+    <canvas id="arena" width="960" height="540" aria-label="World view"></canvas>
+    <div id="run-location" class="run-location"></div>
+    <nav id="corner-actions" class="corner-actions" aria-label="Game tools">
+      <button id="map-button" type="button" class="small-button" hidden>Map</button>
+      <button id="journal-button" type="button" class="small-button" hidden>Journal</button>
+      <details id="audio-settings" class="tool-popover audio-settings">
+        <summary class="small-button">Audio</summary>
+        <div class="settings-content">
+          <button type="button" id="sound-toggle" class="small-button" aria-pressed="false">Mute all sound</button>
+          <label>Master <input type="range" id="volume-master" min="0" max="100" value="83"></label>
+          <label>Music <input type="range" id="volume-music" min="0" max="100" value="68"></label>
+          <label>Effects <input type="range" id="volume-sfx" min="0" max="100" value="91"></label>
+        </div>
+      </details>
+      <details id="help-settings" class="tool-popover">
+        <summary class="small-button">Help</summary>
+        <div id="help-content" class="settings-content"></div>
+      </details>
+    </nav>
+    <section id="overlay" class="overlay" hidden></section>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="hud" class="hud" aria-label="Run status" hidden></section>
+  </main>
+</body>
+</html>
